@@ -16,10 +16,11 @@ export PATH
 # " \ | &  - ASCII apostrophes are auto-swapped to U+2019 so they can't break
 # the JS strings.
 # Notes are benefit-only and capped at 3 rendered lines - see PROJECTS.md.
-COMPATIBLE_EXT_VERSION="2.1.252"
-CHANGELOG_VERS=(  "1.15.0" "1.14.1" "1.14.0" "1.13.0" "1.12.0" "1.11.0" "1.10.0" "1.9.0" "1.8.0" "1.7.0" "1.6.0" "1.5.2" "1.5.1" "1.5.0" "1.4.0" "1.3.0" "1.2.0" "1.1.0" )
-CHANGELOG_MAJOR=( "1"      "0"      "1"      "1"      "0"      "1"      "0"      "1"     "0"     "0"     "0"     "0"     "0"     "1"     "1"     "1"     "1"     "1"     )
+COMPATIBLE_EXT_VERSION="2.1.301"
+CHANGELOG_VERS=(  "1.16.0" "1.15.0" "1.14.1" "1.14.0" "1.13.0" "1.12.0" "1.11.0" "1.10.0" "1.9.0" "1.8.0" "1.7.0" "1.6.0" "1.5.2" "1.5.1" "1.5.0" "1.4.0" "1.3.0" "1.2.0" "1.1.0" )
+CHANGELOG_MAJOR=( "0"      "1"      "0"      "1"      "1"      "0"      "1"      "0"      "1"     "0"     "0"     "0"     "0"     "0"     "1"     "1"     "1"     "1"     "1"     )
 CHANGELOG_NOTES=(
+  "השעה מעל פרומפט בעברית מופיעה בצד ימין, כמו מעל התשובות, ולא בקצה השמאלי."
   "מספר שבא אחרי מילה בעיצוב קוד כבר לא קופץ למקום אחר בשורה."
   "גלילה ומיקום הסמן בחלונית הפרומפט תקינים גם בפרומפט ארוך."
   "שורה שמתחילה במילה אנגלית בתוך פרומפט עברי כבר לא קופצת שמאלה."
@@ -224,6 +225,15 @@ $CSS_PATCH_START
 }
 [class*="userMessage"] *:not(pre):not(code){
   direction:inherit;
+}
+/* The extension's own time stamp line sits inside the user-turn block, and
+   that block carries userMessageContainer_ next to message_, so the
+   per-message JS sets it rtl for a Hebrew prompt. The line right-aligns with
+   justify-content:flex-end, and in rtl the end is the LEFT edge: the time
+   landed on the far side of the prompt. Keep the line ltr so the time stays at
+   the right edge, as it is natively and above every answer. */
+[data-message-stamp]{
+  direction:ltr !important;
 }
 [class*="questionText_"],[class*="questionTextLarge_"],
 [class*="optionLabel_"],[class*="optionDescription_"],
