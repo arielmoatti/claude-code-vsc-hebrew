@@ -16,10 +16,11 @@ export PATH
 # " \ | &  - ASCII apostrophes are auto-swapped to U+2019 so they can't break
 # the JS strings.
 # Notes are benefit-only and capped at 3 rendered lines - see PROJECTS.md.
-COMPATIBLE_EXT_VERSION="2.1.301"
-CHANGELOG_VERS=(  "1.16.0" "1.15.0" "1.14.1" "1.14.0" "1.13.0" "1.12.0" "1.11.0" "1.10.0" "1.9.0" "1.8.0" "1.7.0" "1.6.0" "1.5.2" "1.5.1" "1.5.0" "1.4.0" "1.3.0" "1.2.0" "1.1.0" )
-CHANGELOG_MAJOR=( "0"      "1"      "0"      "1"      "1"      "0"      "1"      "0"      "1"     "0"     "0"     "0"     "0"     "0"     "1"     "1"     "1"     "1"     "1"     )
+COMPATIBLE_EXT_VERSION="2.1.346"
+CHANGELOG_VERS=(  "1.17.0" "1.16.0" "1.15.0" "1.14.1" "1.14.0" "1.13.0" "1.12.0" "1.11.0" "1.10.0" "1.9.0" "1.8.0" "1.7.0" "1.6.0" "1.5.2" "1.5.1" "1.5.0" "1.4.0" "1.3.0" "1.2.0" "1.1.0" )
+CHANGELOG_MAJOR=( "1"      "0"      "1"      "0"      "1"      "1"      "0"      "1"      "0"      "1"     "0"     "0"     "0"     "0"     "0"     "1"     "1"     "1"     "1"     "1"     )
 CHANGELOG_NOTES=(
+  "העברית מיושרת נכון גם במראה החדש של Claude Code, כולל רשימות, סיכומים והודעות ארוכות."
   "השעה מעל פרומפט בעברית מופיעה בצד ימין, כמו מעל התשובות, ולא בקצה השמאלי."
   "מספר שבא אחרי מילה בעיצוב קוד כבר לא קופץ למקום אחר בשורה."
   "גלילה ומיקום הסמן בחלונית הפרומפט תקינים גם בפרומפט ארוך."
@@ -150,6 +151,12 @@ for dir in "$HOME"/.vscode{,-insiders,-server}/extensions/anthropic.claude-code-
   css="$dir/index.css"
   js="$dir/index.js"
   [ -f "$css" ] || continue
+  # The extension ships a second stylesheet, newLook.css, and loads it INSTEAD
+  # of index.css while its "New Look" setting is on (one or the other, never
+  # both). Patch every stylesheet that is there, so a window picks up the patch
+  # whichever look it loads. Builds without newLook.css only have index.css.
+  css_files=("$css")
+  [ -f "$dir/newLook.css" ] && css_files+=("$dir/newLook.css")
   FOUND=true
   CHANGED=false
 
@@ -163,8 +170,11 @@ for dir in "$HOME"/.vscode{,-insiders,-server}/extensions/anthropic.claude-code-
   # the whole rebuild. Only meaningful in 'full' mode (the marker is only
   # written when the patch is applied); 'word' mode falls through to the cheap
   # strip-and-compare below, which converges to a no-op write.
-  if [ "$MODE" = "full" ] && [ -n "$RTL_SIG" ] \
-       && grep -qF "$RTL_MARKER" "$css" 2>/dev/null \
+  _css_current=true
+  for _c in "${css_files[@]}"; do
+    grep -qF "$RTL_MARKER" "$_c" 2>/dev/null || { _css_current=false; break; }
+  done
+  if [ "$MODE" = "full" ] && [ -n "$RTL_SIG" ] && [ "$_css_current" = true ] \
        && { [ ! -f "$js" ] || grep -qF "$RTL_MARKER" "$js" 2>/dev/null; }; then
     echo "CLAUDE_RTL_OK (already current): $dir"
     continue
@@ -181,6 +191,10 @@ for dir in "$HOME"/.vscode{,-insiders,-server}/extensions/anthropic.claude-code-
   #       file instead of racing this hook's rewrite.
   # In 'word' mode the patch is simply not appended → the temp is the stripped
   # file, which removes any prior patch.
+  # The SAME block goes into every stylesheet (index.css and newLook.css). The
+  # rules for the new look are scoped to body[data-look=new], which the
+  # extension sets only when that look is on, so they stay inert in index.css.
+  for css in "${css_files[@]}"; do
   csstmp="$css.rtl.tmp.$$"
   sed '/\/\* Claude RTL Patch Start \*\//,/\/\* Claude RTL Patch End \*\//d' "$css" > "$csstmp"
   # Trim trailing blank lines so the rebuild is byte-deterministic. Without
@@ -248,6 +262,46 @@ $CSS_PATCH_START
 [class*="narrationSummary_"]{
   width:100%;unicode-bidi:isolate;text-align:start;
 }
+/* ── New look (newLook.css) ─────────────────────────────────────────────
+   Scoped to body[data-look=new]: the extension sets that attribute only while
+   its New Look setting is on, so none of this touches the classic look. */
+/* The new look caps a summary row at the reading measure, a box that starts
+   at the LEFT edge, so a right-aligned Hebrew summary ended mid-panel. */
+body[data-look=new] [class*="narrationSummary_"]{
+  max-width:none !important;
+}
+/* The same measure caps paragraphs, lists, quotes and headings. A capped
+   block sits at the left edge of a left-to-right parent, and its Hebrew text
+   then aligns to the right edge of the cap, not of the panel. Push a block the
+   script set to rtl over to the right; an uncapped block fills the row anyway,
+   so the auto margin changes nothing there. */
+body[data-look=new] #root :is(p,ul,ol,blockquote,h1,h2,h3,h4,h5,h6)[style*="direction: rtl"]{
+  margin-left:auto !important;
+}
+/* A loose list (a blank line between items) wraps each item in a paragraph.
+   With the bullet inside the item, that block paragraph drops to the next
+   line and leaves the bullet alone on its own line. Hang the bullet outside
+   instead, in the room the list keeps on its right for it. */
+body[data-look=new] #root li[style*="direction: rtl"]:has(> p:first-child){
+  list-style-position:outside !important;
+}
+/* The row of reply buttons (copy, bookmark) starts on the left. Under a
+   Hebrew reply it then sits far from the text, and under a reply that ends in
+   a code block it reads as that block's button. Start it on the right, under
+   the text and next to the time, when the reply is Hebrew. */
+body[data-look=new] [class*="timelineMessage_"]:has(> [class*="root_"] > [style*="direction: rtl"]) > [class*="assistantActions_"]{
+  direction:rtl;
+}
+/* A long prompt opens into a box with its own scrollbar, and a scroll box
+   puts the bar on its start side - the LEFT for rtl. The script keeps that box
+   ltr in the new look and records the prompt direction in data-cc-dir, and the
+   content inside takes it from here, also after a re-render. */
+body[data-look=new] [data-cc-dir="rtl"]>*{
+  direction:rtl !important;
+}
+body[data-look=new] [data-cc-dir="ltr"]>*{
+  direction:ltr !important;
+}
 $CSS_PATCH_END
 CSSPATCH
   fi
@@ -257,6 +311,7 @@ CSSPATCH
     mv -f "$csstmp" "$css"
     CHANGED=true
   fi
+  done
 
   # ── JS ───────────────────────────────────────────────────────────────
   if [ -f "$js" ]; then
@@ -417,6 +472,19 @@ CSSPATCH
   function setUserDir(el){
     if(!el.matches||!el.matches(USER_SEL))return;
     var dir=detectDir(el.textContent);
+    /* New look: the prompt card (the element right above expandableContainer_)
+       is also the scroll box of an expanded long prompt, and a scroll box keeps
+       its scrollbar on its start side - the left for rtl. Keep the card itself
+       ltr and record the verdict in data-cc-dir; the CSS block hands it to the
+       card's children (and to any child React renders later). */
+    if(dir&&document.body&&document.body.getAttribute('data-look')==='new'
+       &&el.querySelector(':scope > [class*="expandableContainer_"]')){
+      if(el.getAttribute('data-cc-dir')!==dir)el.setAttribute('data-cc-dir',dir);
+      el.style.setProperty('direction','ltr','important');
+      el.style.setProperty('text-align',dir==='rtl'?'right':'left','important');
+      if(dir==='rtl')flipArrows(el);
+      return;
+    }
     if(dir==='rtl'){
       el.style.setProperty('direction','rtl','important');
       el.style.setProperty('text-align','right','important');
