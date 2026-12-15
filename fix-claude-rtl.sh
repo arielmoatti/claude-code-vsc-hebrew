@@ -16,10 +16,11 @@ export PATH
 # " \ | &  - ASCII apostrophes are auto-swapped to U+2019 so they can't break
 # the JS strings.
 # Notes are benefit-only and capped at 3 rendered lines - see PROJECTS.md.
-COMPATIBLE_EXT_VERSION="2.1.346"
-CHANGELOG_VERS=(  "1.17.0" "1.16.0" "1.15.0" "1.14.1" "1.14.0" "1.13.0" "1.12.0" "1.11.0" "1.10.0" "1.9.0" "1.8.0" "1.7.0" "1.6.0" "1.5.2" "1.5.1" "1.5.0" "1.4.0" "1.3.0" "1.2.0" "1.1.0" )
-CHANGELOG_MAJOR=( "1"      "0"      "1"      "0"      "1"      "1"      "0"      "1"      "0"      "1"     "0"     "0"     "0"     "0"     "0"     "1"     "1"     "1"     "1"     "1"     )
+COMPATIBLE_EXT_VERSION="2.1.347"
+CHANGELOG_VERS=(  "1.18.0" "1.17.0" "1.16.0" "1.15.0" "1.14.1" "1.14.0" "1.13.0" "1.12.0" "1.11.0" "1.10.0" "1.9.0" "1.8.0" "1.7.0" "1.6.0" "1.5.2" "1.5.1" "1.5.0" "1.4.0" "1.3.0" "1.2.0" "1.1.0" )
+CHANGELOG_MAJOR=( "0"      "1"      "0"      "1"      "0"      "1"      "1"      "0"      "1"      "0"      "1"     "0"     "0"     "0"     "0"     "0"     "1"     "1"     "1"     "1"     "1"     )
 CHANGELOG_NOTES=(
+  "במראה החדש: תיאור בעברית בשורה של כלי (Bash ודומיו) מתחיל בצד ימין ולא עולה על תג הסטטוס."
   "העברית מיושרת נכון גם במראה החדש של Claude Code, כולל רשימות, סיכומים והודעות ארוכות."
   "השעה מעל פרומפט בעברית מופיעה בצד ימין, כמו מעל התשובות, ולא בקצה השמאלי."
   "מספר שבא אחרי מילה בעיצוב קוד כבר לא קופץ למקום אחר בשורה."
@@ -302,6 +303,42 @@ body[data-look=new] [data-cc-dir="rtl"]>*{
 body[data-look=new] [data-cc-dir="ltr"]>*{
   direction:ltr !important;
 }
+/* A tool row is the tool name (bash, read...) next to the timeline dot, then
+   a description, often written in Hebrew. Both share one line of inline text,
+   so a Hebrew description sat on the left, right after the name. The script
+   marks the description's direction in data-cc-tool-dir; a Hebrew one then
+   takes the rest of the row and starts at the right edge, while the name
+   stays by the dot. The row's line clamp moves to the description: a flex
+   row has no lines of its own for the clamp to count.
+   A status tag at the row's end (an exit code, Blocked) keeps its room: the
+   extension reserves it with an empty float as the first thing in the line
+   (data-beside, width --beside), and in a flex row that float turns into an
+   item at the START. Moved to the end, it holds the tag's room again. A row
+   with a background agent's status is left alone: the extension lays that one
+   out with its own flex row and negative margins.
+   Two shapes of row: Bash puts the name and the description straight in the
+   summary's span; others (Grep, Read...) wrap them in one more div. Each rule
+   below names both. In the second shape the empty float stays a float, and
+   the flex div (a new block context) sits beside it on its own. */
+body[data-look=new] [class*="toolSummary_"]:not(:has(+[class*="secondaryLine_"]>span>[data-agent-end])):has(>span>[data-cc-tool-dir="rtl"],>span>div>[data-cc-tool-dir="rtl"]){
+  flex:1 1 auto !important;
+}
+body[data-look=new] [class*="toolSummary_"]:not(:has(+[class*="secondaryLine_"]>span>[data-agent-end]))>span:has(>div>[data-cc-tool-dir="rtl"]){
+  -webkit-line-clamp:inherit;line-clamp:inherit;
+}
+body[data-look=new] [class*="toolSummary_"]:not(:has(+[class*="secondaryLine_"]>span>[data-agent-end]))>span:has(>[data-cc-tool-dir="rtl"]),
+body[data-look=new] [class*="toolSummary_"]:not(:has(+[class*="secondaryLine_"]>span>[data-agent-end]))>span>div:has(>[data-cc-tool-dir="rtl"]){
+  display:flex;align-items:baseline;-webkit-line-clamp:inherit;line-clamp:inherit;
+}
+body[data-look=new] [class*="toolSummary_"]:not(:has(+[class*="secondaryLine_"]>span>[data-agent-end]))>span:has(>[data-cc-tool-dir="rtl"])::before{
+  order:1;flex:none;align-self:flex-start;
+}
+body[data-look=new] [class*="toolSummary_"]:not(:has(+[class*="secondaryLine_"]>span>[data-agent-end]))>span>[data-cc-tool-dir="rtl"],
+body[data-look=new] [class*="toolSummary_"]:not(:has(+[class*="secondaryLine_"]>span>[data-agent-end]))>span>div>[data-cc-tool-dir="rtl"]{
+  flex:1 1 0;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;
+  -webkit-line-clamp:inherit;overflow:hidden;
+  direction:rtl;text-align:start;unicode-bidi:isolate;
+}
 $CSS_PATCH_END
 CSSPATCH
   fi
@@ -516,6 +553,17 @@ CSSPATCH
     }
   }
 
+  /* --- Tool row description (bash, read...): judged on its own text ---------
+     Only records the verdict in data-cc-tool-dir; the CSS block (new look)
+     decides what to do with it. The tool name is a sibling, so it never
+     dilutes the ratio. */
+  var TOOLDESC_SEL='[class*="toolNameTextSecondary"]';
+  function setToolDescDir(el){
+    if(!el.matches||!el.matches(TOOLDESC_SEL))return;
+    var dir=detectDir(el.textContent);
+    if(dir&&el.getAttribute('data-cc-tool-dir')!==dir)el.setAttribute('data-cc-tool-dir',dir);
+  }
+
   /* --- Re-judge everything that governs the block around a text change ------
      Used for characterData edits AND for text nodes inserted after their
      element. The element's own insertion was judged while it was still empty
@@ -531,6 +579,8 @@ CSSPATCH
     if(p)setDir(p);
     var n=parent.closest(NARR_SEL);
     if(n)setNarrDir(n);
+    var td=parent.closest(TOOLDESC_SEL);
+    if(td)setToolDescDir(td);
     var t=parent.closest('table');
     if(t)setTableDir(t);
     var ul=parent.closest('ul,ol');
@@ -551,6 +601,7 @@ CSSPATCH
         if(el.style&&el.style.direction)continue;
         if(el.matches(NARR_SEL))setNarrDir(el);else setDir(el);
       }
+      container.querySelectorAll(TOOLDESC_SEL+':not([data-cc-tool-dir])').forEach(setToolDescDir);
     },250);
   }
 
@@ -625,6 +676,7 @@ CSSPATCH
     stripEscapes(container);
     container.querySelectorAll(SEL).forEach(setDir);
     container.querySelectorAll(NARR_SEL).forEach(setNarrDir);
+    container.querySelectorAll(TOOLDESC_SEL).forEach(setToolDescDir);
     container.querySelectorAll(USER_SEL).forEach(watchUserDir);
     container.querySelectorAll('table').forEach(setTableDir);
     container.querySelectorAll('ul,ol').forEach(setListDir);
@@ -647,9 +699,13 @@ CSSPATCH
           if(nd.matches&&nd.matches(USER_SEL))watchUserDir(nd);
           if(nd.tagName==='TABLE')setTableDir(nd);
           if(nd.tagName==='UL'||nd.tagName==='OL')setListDir(nd);
+          if(nd.matches&&nd.matches(TOOLDESC_SEL))setToolDescDir(nd);
+          var ctd=nd.closest&&nd.closest(TOOLDESC_SEL);
+          if(ctd&&ctd!==nd)setToolDescDir(ctd);
           if(nd.querySelectorAll){
             nd.querySelectorAll(SEL).forEach(setDir);
             nd.querySelectorAll(NARR_SEL).forEach(setNarrDir);
+            nd.querySelectorAll(TOOLDESC_SEL).forEach(setToolDescDir);
             nd.querySelectorAll(USER_SEL).forEach(watchUserDir);
             nd.querySelectorAll('table').forEach(setTableDir);
             nd.querySelectorAll('ul,ol').forEach(setListDir);
