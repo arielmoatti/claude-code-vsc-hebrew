@@ -16,10 +16,11 @@ export PATH
 # " \ | &  - ASCII apostrophes are auto-swapped to U+2019 so they can't break
 # the JS strings.
 # Notes are benefit-only and capped at 3 rendered lines - see PROJECTS.md.
-COMPATIBLE_EXT_VERSION="2.1.347"
-CHANGELOG_VERS=(  "1.18.0" "1.17.0" "1.16.0" "1.15.0" "1.14.1" "1.14.0" "1.13.0" "1.12.0" "1.11.0" "1.10.0" "1.9.0" "1.8.0" "1.7.0" "1.6.0" "1.5.2" "1.5.1" "1.5.0" "1.4.0" "1.3.0" "1.2.0" "1.1.0" )
-CHANGELOG_MAJOR=( "0"      "1"      "0"      "1"      "0"      "1"      "1"      "0"      "1"      "0"      "1"     "0"     "0"     "0"     "0"     "0"     "1"     "1"     "1"     "1"     "1"     )
+COMPATIBLE_EXT_VERSION="2.1.353"
+CHANGELOG_VERS=(  "1.19.0" "1.18.0" "1.17.0" "1.16.0" "1.15.0" "1.14.1" "1.14.0" "1.13.0" "1.12.0" "1.11.0" "1.10.0" "1.9.0" "1.8.0" "1.7.0" "1.6.0" "1.5.2" "1.5.1" "1.5.0" "1.4.0" "1.3.0" "1.2.0" "1.1.0" )
+CHANGELOG_MAJOR=( "0"      "0"      "1"      "0"      "1"      "0"      "1"      "1"      "0"      "1"      "0"      "1"     "0"     "0"     "0"     "0"     "0"     "1"     "1"     "1"     "1"     "1"     )
 CHANGELOG_NOTES=(
+  "שיחה קולית עם Claude: שורות בעברית מתיישרות לימין, ושורות באנגלית נשארות בשמאל."
   "במראה החדש: תיאור בעברית בשורה של כלי (Bash ודומיו) מתחיל בצד ימין ולא עולה על תג הסטטוס."
   "העברית מיושרת נכון גם במראה החדש של Claude Code, כולל רשימות, סיכומים והודעות ארוכות."
   "השעה מעל פרומפט בעברית מופיעה בצד ימין, כמו מעל התשובות, ולא בקצה השמאלי."
@@ -564,6 +565,29 @@ CSSPATCH
     if(dir&&el.getAttribute('data-cc-tool-dir')!==dir)el.setAttribute('data-cc-tool-dir',dir);
   }
 
+  /* --- Lines of a spoken call ------------------------------------------------
+     The extension draws what was said on a voice call as plain text straight
+     inside a div (metaMessageLines_), with no paragraph around it, so nothing
+     in SEL ever matched it and a Hebrew call sat on the left. Judge the div
+     itself. Every line opens with an English label ("User (voice): ",
+     "Claude (voice): "); it is left out of the ratio, or a short Hebrew reply
+     would count as English. Other notices drawn in the same kind of div
+     (a message from another session, command output) get the same verdict. */
+  var META_SEL='[class*="metaMessageLines_"]';
+  var VOICE_LABEL=/^(?:(?:User|Claude) \(voice\): |From a voice call, not typed:$)/gm;   /* m: a batch arrives as several lines */
+  function setMetaDir(el){
+    if(!el.matches||!el.matches(META_SEL))return;
+    var dir=detectDir(getText(el).replace(VOICE_LABEL,''));
+    if(dir==='rtl'){
+      el.style.setProperty('direction','rtl','important');
+      el.style.setProperty('text-align','right','important');
+      flipArrows(el);
+    } else if(dir==='ltr'){
+      el.style.setProperty('direction','ltr','important');
+      el.style.setProperty('text-align','left','important');
+    }
+  }
+
   /* --- Re-judge everything that governs the block around a text change ------
      Used for characterData edits AND for text nodes inserted after their
      element. The element's own insertion was judged while it was still empty
@@ -581,6 +605,8 @@ CSSPATCH
     if(n)setNarrDir(n);
     var td=parent.closest(TOOLDESC_SEL);
     if(td)setToolDescDir(td);
+    var mt=parent.closest(META_SEL);
+    if(mt)setMetaDir(mt);
     var t=parent.closest('table');
     if(t)setTableDir(t);
     var ul=parent.closest('ul,ol');
@@ -602,6 +628,7 @@ CSSPATCH
         if(el.matches(NARR_SEL))setNarrDir(el);else setDir(el);
       }
       container.querySelectorAll(TOOLDESC_SEL+':not([data-cc-tool-dir])').forEach(setToolDescDir);
+      container.querySelectorAll(META_SEL).forEach(function(el){if(!el.style.direction)setMetaDir(el);});
     },250);
   }
 
@@ -677,6 +704,7 @@ CSSPATCH
     container.querySelectorAll(SEL).forEach(setDir);
     container.querySelectorAll(NARR_SEL).forEach(setNarrDir);
     container.querySelectorAll(TOOLDESC_SEL).forEach(setToolDescDir);
+    container.querySelectorAll(META_SEL).forEach(setMetaDir);
     container.querySelectorAll(USER_SEL).forEach(watchUserDir);
     container.querySelectorAll('table').forEach(setTableDir);
     container.querySelectorAll('ul,ol').forEach(setListDir);
@@ -702,10 +730,13 @@ CSSPATCH
           if(nd.matches&&nd.matches(TOOLDESC_SEL))setToolDescDir(nd);
           var ctd=nd.closest&&nd.closest(TOOLDESC_SEL);
           if(ctd&&ctd!==nd)setToolDescDir(ctd);
+          var cmt=nd.closest&&nd.closest(META_SEL);   /* closest() includes nd itself */
+          if(cmt)setMetaDir(cmt);
           if(nd.querySelectorAll){
             nd.querySelectorAll(SEL).forEach(setDir);
             nd.querySelectorAll(NARR_SEL).forEach(setNarrDir);
             nd.querySelectorAll(TOOLDESC_SEL).forEach(setToolDescDir);
+            nd.querySelectorAll(META_SEL).forEach(setMetaDir);
             nd.querySelectorAll(USER_SEL).forEach(watchUserDir);
             nd.querySelectorAll('table').forEach(setTableDir);
             nd.querySelectorAll('ul,ol').forEach(setListDir);
