@@ -16,10 +16,11 @@ export PATH
 # " \ | &  - ASCII apostrophes are auto-swapped to U+2019 so they can't break
 # the JS strings.
 # Notes are benefit-only and capped at 3 rendered lines - see PROJECTS.md.
-COMPATIBLE_EXT_VERSION="2.1.353"
-CHANGELOG_VERS=(  "1.19.0" "1.18.0" "1.17.0" "1.16.0" "1.15.0" "1.14.1" "1.14.0" "1.13.0" "1.12.0" "1.11.0" "1.10.0" "1.9.0" "1.8.0" "1.7.0" "1.6.0" "1.5.2" "1.5.1" "1.5.0" "1.4.0" "1.3.0" "1.2.0" "1.1.0" )
-CHANGELOG_MAJOR=( "0"      "0"      "1"      "0"      "1"      "0"      "1"      "1"      "0"      "1"      "0"      "1"     "0"     "0"     "0"     "0"     "0"     "1"     "1"     "1"     "1"     "1"     )
+COMPATIBLE_EXT_VERSION="2.1.357"
+CHANGELOG_VERS=(  "1.20.0" "1.19.0" "1.18.0" "1.17.0" "1.16.0" "1.15.0" "1.14.1" "1.14.0" "1.13.0" "1.12.0" "1.11.0" "1.10.0" "1.9.0" "1.8.0" "1.7.0" "1.6.0" "1.5.2" "1.5.1" "1.5.0" "1.4.0" "1.3.0" "1.2.0" "1.1.0" )
+CHANGELOG_MAJOR=( "0"      "0"      "0"      "1"      "0"      "1"      "0"      "1"      "1"      "0"      "1"      "0"      "1"     "0"     "0"     "0"     "0"     "0"     "1"     "1"     "1"     "1"     "1"     )
 CHANGELOG_NOTES=(
+  "במראה החדש: פרומפט שנכתב באנגלית מופיע בצד שמאל, ופרומפט בעברית נשאר בימין."
   "שיחה קולית עם Claude: שורות בעברית מתיישרות לימין, ושורות באנגלית נשארות בשמאל."
   "במראה החדש: תיאור בעברית בשורה של כלי (Bash ודומיו) מתחיל בצד ימין ולא עולה על תג הסטטוס."
   "העברית מיושרת נכון גם במראה החדש של Claude Code, כולל רשימות, סיכומים והודעות ארוכות."
@@ -304,6 +305,47 @@ body[data-look=new] [data-cc-dir="rtl"]>*{
 body[data-look=new] [data-cc-dir="ltr"]>*{
   direction:ltr !important;
 }
+/* The new look draws a typed prompt as a bubble against the RIGHT edge,
+   whatever its language (data-bubble, an auto left margin), so an English
+   prompt sat on the right with its text aligned left inside it. The script
+   marks a prompt written in English with data-cc-side=left, and the whole
+   bubble is mirrored here: the bubble itself, the lane of its fork/rewind
+   button (28px, --button-lane), the one-line stand-in that stays pinned at the
+   top while a long prompt scrolls away, the time under it and the note of an
+   edited prompt. Second selector: a prompt whose card sits straight in the row,
+   with no container of its own around it. */
+body[data-look=new] [data-cc-side="left"]>[class*="userMessageContainer_"]{
+  margin-left:0 !important;margin-right:auto !important;
+  padding-left:0 !important;padding-right:var(--button-lane,28px) !important;
+}
+body[data-look=new] [data-cc-side="left"]>div:has(>[class*="expandableContainer_"]){
+  margin-left:0 !important;margin-right:auto !important;
+}
+body[data-look=new] [data-cc-side="left"]>[class*="userMessageContainer_"]>[class*="container_"]{
+  left:auto !important;right:0 !important;
+}
+body[data-look=new] [data-cc-side="left"]>[data-pinned-line]{
+  left:0 !important;right:auto !important;
+}
+body[data-look=new] [data-cc-side="left"][data-folds][data-tall][data-pinned]:not([data-open]):is(:hover,:focus-within,:has([aria-expanded="true"]))>[class*="userMessageContainer_"]>[class*="container_"]{
+  left:calc(var(--bubble-width,85%) + 4px) !important;right:auto !important;
+}
+body[data-look=new] [data-cc-side="left"]>[data-message-stamp]{
+  left:0 !important;right:auto !important;padding:0 4px 0 2px !important;
+}
+body[data-look=new] [data-cc-side="left"]>:is([class*="edited_"],[class*="rowReleasedNote_"]){
+  text-align:left !important;
+}
+/* A prompt that is still waiting in the queue carries its Queued label and
+   buttons in a line of its own, placed over the bubble by the ROW's right
+   edge. Shrink the row to the bubble, so they stay in the bubble's corner. */
+body[data-look=new] [data-cc-side="left"]:not([data-transcript-message]){
+  width:fit-content !important;max-width:var(--bubble-width,85%) !important;
+}
+body[data-look=new] [data-cc-side="left"]:not([data-transcript-message])>[class*="userMessageContainer_"],
+body[data-look=new] [data-cc-side="left"]:not([data-transcript-message])>div:has(>[class*="expandableContainer_"]){
+  max-width:100% !important;padding-right:0 !important;
+}
 /* A tool row is the tool name (bash, read...) next to the timeline dot, then
    a description, often written in Hebrew. Both share one line of inline text,
    so a Hebrew description sat on the left, right after the name. The script
@@ -533,6 +575,42 @@ CSSPATCH
     }
   }
 
+  /* --- New look: which side the prompt bubble sits on -----------------------
+     The extension pushes every typed prompt to the right edge. An English one
+     belongs on the left: the row gets data-cc-side=left and the CSS block
+     mirrors it. Judged on what was TYPED, line by line, and one Hebrew line
+     keeps the bubble on the right: a Hebrew question above a long English paste
+     is a Hebrew prompt, although English wins the ratio over the whole text.
+     Left out of the judgement: code, pasted or quoted text the extension marks
+     as such, the name of a slash command, attachment names (they sit outside
+     content_), and paths, links and mentions. Nothing left to judge (a bare
+     command, an image) = the extension's own side. */
+  var BUBBLE_SEL='[data-bubble]';
+  var NOT_WORDS='[data-code],[data-above],[data-command-name]';
+  var PATHISH=/\S*(?:[\/\\@_]|\.[A-Za-z0-9])\S*/g;
+  function typedText(n){
+    if(n.nodeType===3)return n.data;
+    if(n.nodeType!==1||n.matches(NOT_WORDS))return ' ';
+    var t='';
+    for(var c=n.firstChild;c;c=c.nextSibling)t+=typedText(c);
+    return t;
+  }
+  function setBubbleSide(el){
+    var boxes=el.querySelectorAll('[class*="expandableContainer_"] [class*="content_"]');
+    var english=false,hebrew=false;
+    for(var i=0;i<boxes.length&&!hebrew;i++){
+      var lines=typedText(boxes[i]).replace(PATHISH,' ').split('\n');
+      for(var k=0;k<lines.length;k++){
+        var d=detectDir(lines[k]);
+        if(d==='rtl'){hebrew=true;break;}
+        if(d==='ltr')english=true;
+      }
+    }
+    if(english&&!hebrew){
+      if(el.getAttribute('data-cc-side')!=='left')el.setAttribute('data-cc-side','left');
+    } else if(el.hasAttribute('data-cc-side'))el.removeAttribute('data-cc-side');
+  }
+
   /* --- Summarized-thinking container: judged by its prose, label excluded ---
      The "(summarized)" label is Latin and would only dilute the ratio. */
   function setNarrDir(el){
@@ -706,11 +784,17 @@ CSSPATCH
     container.querySelectorAll(TOOLDESC_SEL).forEach(setToolDescDir);
     container.querySelectorAll(META_SEL).forEach(setMetaDir);
     container.querySelectorAll(USER_SEL).forEach(watchUserDir);
+    container.querySelectorAll(BUBBLE_SEL).forEach(setBubbleSide);
     container.querySelectorAll('table').forEach(setTableDir);
     container.querySelectorAll('ul,ol').forEach(setListDir);
     new MutationObserver(function(muts){
       for(var i=0;i<muts.length;i++){
         var m=muts[i];
+        /* Any change inside a prompt bubble (its words painted late, or a row
+           React reuses for another prompt) puts its side up for judgement. */
+        var inEl=m.type==='characterData'?m.target.parentElement:m.target;
+        var bub=inEl&&inEl.closest&&inEl.closest(BUBBLE_SEL);
+        if(bub)setBubbleSide(bub);
         if(m.type==='characterData'){
           reapplyAround(m.target.parentElement);
           continue;
@@ -725,6 +809,7 @@ CSSPATCH
           if(nd.matches&&nd.matches(SEL))setDir(nd);
           if(nd.matches&&nd.matches(NARR_SEL))setNarrDir(nd);
           if(nd.matches&&nd.matches(USER_SEL))watchUserDir(nd);
+          if(nd.matches&&nd.matches(BUBBLE_SEL))setBubbleSide(nd);
           if(nd.tagName==='TABLE')setTableDir(nd);
           if(nd.tagName==='UL'||nd.tagName==='OL')setListDir(nd);
           if(nd.matches&&nd.matches(TOOLDESC_SEL))setToolDescDir(nd);
@@ -738,6 +823,7 @@ CSSPATCH
             nd.querySelectorAll(TOOLDESC_SEL).forEach(setToolDescDir);
             nd.querySelectorAll(META_SEL).forEach(setMetaDir);
             nd.querySelectorAll(USER_SEL).forEach(watchUserDir);
+            nd.querySelectorAll(BUBBLE_SEL).forEach(setBubbleSide);
             nd.querySelectorAll('table').forEach(setTableDir);
             nd.querySelectorAll('ul,ol').forEach(setListDir);
           }
